@@ -1,37 +1,32 @@
-from database.models import Session, Account, Category
+from database.models import Session, Category, Account
 
 class DBHandler:
-    @staticmethod
-    def get_all_accounts():
-        db = Session()
-        accounts = db.query(Account).all()
-        db.close()
-        return accounts
+    # ... متدهای قبلی که نوشتی ...
 
     @staticmethod
-    def update_account_status(phone, status):
+    def create_category(name, cat_type="normal"):
         db = Session()
-        acc = db.query(Account).filter_by(phone=phone).first()
-        if acc:
-            acc.status = status
+        new_cat = Category(name=name, type=cat_type)
+        db.add(new_cat)
+        db.commit()
+        db_id = new_cat.id
+        db.close()
+        return db_id
+
+    @staticmethod
+    def delete_category(cat_id):
+        db = Session()
+        cat = db.query(Category).get(cat_id)
+        if cat:
+            db.delete(cat)
             db.commit()
         db.close()
 
     @staticmethod
-    def add_stats(phone, sends=0, joins=0):
+    def move_account(phone, new_cat_id):
         db = Session()
         acc = db.query(Account).filter_by(phone=phone).first()
         if acc:
-            acc.total_sends += sends
-            acc.today_sends += sends
-            acc.total_joins += joins
-            acc.today_joins += joins
+            acc.category_id = new_cat_id
             db.commit()
         db.close()
-
-    @staticmethod
-    def get_category_accounts(cat_id):
-        db = Session()
-        accounts = db.query(Account).filter_by(category_id=cat_id).all()
-        db.close()
-        return accounts
