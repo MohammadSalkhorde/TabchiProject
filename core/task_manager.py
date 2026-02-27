@@ -1,6 +1,8 @@
 import asyncio
 import random
 from database.models import Session, Account, Category
+from utils.anti_spam import AntiSpam
+from utils.logger import logger
 
 class TaskManager:
     def __init__(self, client_manager):
@@ -18,6 +20,7 @@ class TaskManager:
             db_session = Session()
             cat = db_session.query(Category).get(category_id)
             if not cat or not cat.is_active:
+                db_session.close()
                 break
             
             accounts = db_session.query(Account).filter_by(category_id=category_id, status='active').all()
@@ -34,12 +37,19 @@ class TaskManager:
         try:
             async for dialog in client.get_dialogs():
                 if dialog.chat.type in ["group", "supergroup"]:
-                    await client.send_message(dialog.chat.id, cat.banner_text)
+                    # استفاده از آنتی اسپم برای تغییر متن بنر
+                    final_text = AntiSpam.randomize_text(cat.banner_text)
+                    await client.send_message(dialog.chat.id, final_text)
+                    
+                    # آپدیت آمار در دیتابیس
                     acc.total_sends += 1
                     acc.today_sends += 1
-                    await asyncio.sleep(random.randint(2, 5))
+                    # برای ذخیره آنی در هر ارسال (اختیاری برای دقت بالا)
+                    # Session.object_session(acc).commit() 
+                    
+                    await asyncio.sleep(random.randint(3, 7))
         except Exception as e:
-            print(f"Error in {acc.phone}: {e}")
+            logger.error(f"Error in account {acc.phone}: {e}")
 
     def stop_category_task(self, category_id):
         if category_id in self.tasks:

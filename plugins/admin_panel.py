@@ -1,32 +1,40 @@
 from pyrogram import Client, filters
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ForceReply
 from database.models import Session, Category
 
-@Client.on_callback_query(filters.regex("settings"))
-async def settings_menu(client, callback_query):
-    # اینجا می‌تونی تنظیمات کلی ربات رو نشون بدی
-    text = (
-        "<b>⚙️ تنظیمات پیشرفته سیستم</b>\n\n"
-        "در این بخش می‌توانید پارامترهای کلی ربات را کنترل کنید.\n"
-        "وضعیت فعلی ماژول‌ها:\n"
-        "✅ آنتی‌اسپم: فعال\n"
-        "✅ تغییر پروفایل خودکار: فعال\n"
-        "✅ چکر سلامت: فعال"
-    )
-    
-    buttons = [
+def get_main_buttons():
+    return InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("🛠 تنظیمات فواصل زمانی", callback_data="set_intervals"),
+            InlineKeyboardButton("📂 مدیریت دسته‌ها", callback_data="manage_categories"),
+            InlineKeyboardButton("➕ افزودن شماره", callback_data="add_account")
         ],
         [
-            InlineKeyboardButton("🛡 مدیریت لیست سیاه", callback_data="manage_blacklist"),
-            InlineKeyboardButton("🔄 ریست کلی آمار", callback_data="confirm_reset_all")
-        ],
-        [InlineKeyboardButton("🔙 بازگشت", callback_data="back_to_main")]
-    ]
-    await callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons))
+            InlineKeyboardButton("📊 آمار کلی", callback_data="global_stats"),
+            InlineKeyboardButton("⚙️ تنظیمات پیشرفته", callback_data="settings")
+        ]
+    ])
 
-@Client.on_callback_query(filters.regex("new_cat"))
-async def create_category_flow(client, callback_query):
-    # اینجا باید منطق گرفتن نام دسته جدید رو پیاده کنی (مثل بخش لاگین با ForceReply)
-    await callback_query.answer("این بخش در حال اتصال به دیتابیس است...", show_alert=True)
+@Client.on_message(filters.command("start") & filters.private)
+async def start_cmd(client, message):
+    text = "<b>💎 به پنل مدیریت هوشمند خوش آمدید</b>\n\nلطفاً یک گزینه را انتخاب کنید:"
+    await message.reply_text(text, reply_markup=get_main_buttons())
+
+@Client.on_callback_query(filters.regex("back_to_main"))
+async def back_to_main(client, callback_query):
+    text = "<b>💎 به پنل مدیریت هوشمند خوش آمدید</b>\n\nلطفاً یک گزینه را انتخاب کنید:"
+    await callback_query.edit_message_text(text, reply_markup=get_main_buttons())
+
+@Client.on_callback_query(filters.regex("manage_categories"))
+async def category_menu(client, callback_query):
+    db_session = Session()
+    categories = db_session.query(Category).all()
+    db_session.close()
+    
+    text = "<b>📂 لیست دسته‌بندی‌ها:</b>"
+    buttons = []
+    for cat in categories:
+        buttons.append([InlineKeyboardButton(f"📁 {cat.name}", callback_data=f"cat_{cat.id}")])
+    
+    buttons.append([InlineKeyboardButton("➕ ایجاد دسته جدید", callback_data="new_cat")])
+    buttons.append([InlineKeyboardButton("🔙 بازگشت", callback_data="back_to_main")])
+    await callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(buttons))
